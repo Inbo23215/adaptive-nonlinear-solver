@@ -67,7 +67,7 @@ adaptive_solver/
     solver.py        main AdaptiveHybridSolver pipeline
 
 examples/
-    run_examples.py  runnable demo with 10 nonlinear test functions
+    run_examples.py  runnable demo with 15 nonlinear test functions
 
 tests/
     test_components.py   unit tests for individual components
@@ -103,7 +103,9 @@ python -m pytest
 
 ## Examples
 
-`examples/run_examples.py` runs the solver on nonlinear equations:
+`examples/run_examples.py` contains 5 baseline equations and 10 stress cases that
+exercise fallback between Newton, Secant, and Bisection. The stress cases cover
+zero derivatives, unsafe steps, domain errors, oscillation, and bracket safeguards.
 
 Each example prints:
 
