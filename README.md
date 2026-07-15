@@ -196,8 +196,7 @@ convergence.
 To render `UML.puml`, install PlantUML and Graphviz on your system, then run:
 
 ```bash
-plantuml UML.puml
-plantuml diagrams/conventional_flow.puml diagrams/adaptive_flow.puml
+plantuml diagrams/UML.puml diagrams/conventional_flow.puml diagrams/adaptive_flow.puml
 ```
 
 The two files in `diagrams/` are the report-ready logical sources for the
