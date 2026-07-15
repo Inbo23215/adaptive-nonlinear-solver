@@ -1,0 +1,281 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+title Adaptive Hybrid Scalar Root Solver
+
+class ScalarEquation <<immutable>> {
+    - function: Callable
+    - derivative: Callable | None
+
+    + evaluate(x: float): float
+    + evaluate_derivative(x: float): float
+    + has_derivative(): bool
+}
+
+class EvaluationStats {
+    + function_evaluations: int
+    + derivative_evaluations: int
+
+    + record_function(): void
+    + record_derivative(): void
+}
+
+class SolverContext <<immutable>> {
+    + x0: float | None
+    + x1: float | None
+    + initial_bracket: tuple[float, float] | None
+}
+
+class SolverConfig <<immutable>> {
+    + x_tolerance: float
+    + f_tolerance: float
+    + derivative_tolerance: float
+    + denominator_tolerance: float
+    + max_iterations: int
+    + stagnation_limit: int
+    + max_step_factor: float
+
+    + validate(): ValidationResult
+}
+
+class RootBracket <<immutable>> {
+    + lower: float
+    + upper: float
+    + f_lower: float
+    + f_upper: float
+
+    + is_valid(): bool
+    + width(): float
+}
+
+class SolverState <<immutable>> {
+    + current_x: float
+    + current_fx: float
+    + previous_x: float | None
+    + previous_fx: float | None
+    + bracket: RootBracket | None
+    + iteration: int
+    + stagnation_count: int
+    + force_bisection_next: bool
+
+    + next_state(
+        next_x: float,
+        next_fx: float,
+        new_bracket: RootBracket | None,
+        new_stagnation_count: int,
+        force_bisection_next: bool
+      ): SolverState
+}
+
+note right of SolverState
+  Bracket-only initialization starts at lower endpoint
+  and sets force_bisection_next = True.
+  Forced Bisection is only scheduled with a valid bracket.
+end note
+
+class ValidationResult <<immutable>> {
+    + accepted: bool
+    + reason: str
+
+    {static} + accept(reason: str): ValidationResult
+    {static} + reject(reason: str): ValidationResult
+}
+
+class StepCandidate <<immutable>> {
+    + value: float
+    + fx: float
+    + method: SolverMethod
+    + selection_reason: str
+}
+
+class StepSelectionResult <<immutable>> {
+    + candidate: StepCandidate | None
+    + attempted_methods: tuple[SolverMethod, ...]
+    + rejection_reasons: tuple[str, ...]
+
+    + succeeded(): bool
+}
+
+enum SolverMethod {
+    NEWTON
+    SECANT
+    BISECTION
+}
+
+enum TerminationReason {
+    EXACT_ROOT
+    EXACT_ROOT_AT_LOWER_BOUND
+    EXACT_ROOT_AT_UPPER_BOUND
+    FUNCTION_TOLERANCE
+    BRACKET_TOLERANCE
+    INVALID_CONFIG
+    INSUFFICIENT_INPUT
+    INVALID_BRACKET
+    EVALUATION_ERROR
+    NO_VALID_STEP
+    STAGNATION
+    MAX_ITERATIONS
+}
+
+interface StepStrategy {
+    + get_method_type(): SolverMethod
+
+    + can_apply(
+        equation: ScalarEquation,
+        state: SolverState,
+        config: SolverConfig
+      ): ValidationResult
+
+    + compute_step(
+        equation: ScalarEquation,
+        state: SolverState,
+        config: SolverConfig,
+        stats: EvaluationStats
+      ): float
+}
+
+class NewtonStrategy
+class SecantStrategy
+class BisectionStrategy
+
+StepStrategy <|.. NewtonStrategy
+StepStrategy <|.. SecantStrategy
+StepStrategy <|.. BisectionStrategy
+
+note right of StepStrategy
+  can_apply() checks structural availability only.
+  compute_step() performs numerical checks that need evaluation
+  and records EvaluationStats.
+end note
+
+class StepValidator {
+    + validate_x(
+        candidate_x: float,
+        state: SolverState,
+        config: SolverConfig
+      ): ValidationResult
+
+    + validate_fx(candidate_fx: float): ValidationResult
+}
+
+class BracketUpdater {
+    + update(
+        bracket: RootBracket,
+        next_x: float,
+        next_fx: float
+      ): RootBracket
+}
+
+class HybridSelectionPolicy {
+    - strategies: tuple[StepStrategy, ...]
+    - validator: StepValidator
+
+    + select_valid_step(
+        equation: ScalarEquation,
+        state: SolverState,
+        config: SolverConfig,
+        stats: EvaluationStats
+      ): StepSelectionResult
+}
+
+class AdaptiveHybridSolver {
+    - policy: HybridSelectionPolicy
+    - bracket_updater: BracketUpdater
+
+    + solve(
+        equation: ScalarEquation,
+        context: SolverContext,
+        config: SolverConfig | None
+      ): SolverResult
+
+    - _validate_context(
+        context: SolverContext
+      ): tuple[TerminationReason, str] | None
+
+    - _initialize_bracket(
+        equation: ScalarEquation,
+        context: SolverContext,
+        stats: EvaluationStats
+      ): RootBracket | None
+
+    - _initialize_state(
+        equation: ScalarEquation,
+        context: SolverContext,
+        bracket: RootBracket | None,
+        stats: EvaluationStats
+      ): SolverState
+
+    - _convergence_reason(
+        state: SolverState,
+        config: SolverConfig
+      ): TerminationReason | None
+
+    - _calculate_stagnation_count(
+        old_state: SolverState,
+        next_x: float,
+        next_fx: float,
+        config: SolverConfig
+      ): int
+}
+
+class SolverResult <<immutable>> {
+    + root: float | None
+    + converged: bool
+    + total_iterations: int
+    + final_residual: float | None
+    + function_evaluations: int
+    + derivative_evaluations: int
+    + termination_reason: TerminationReason
+    + history: tuple[IterationRecord, ...]
+    + message: str
+}
+
+class IterationRecord <<immutable>> {
+    + iteration: int
+    + x_before: float
+    + fx_before: float
+    + x_after: float
+    + fx_after: float
+    + method_used: SolverMethod
+    + bracket_after: RootBracket | None
+    + selection_reason: str
+    + rejection_reasons: tuple[str, ...]
+}
+
+AdaptiveHybridSolver o-- HybridSelectionPolicy
+AdaptiveHybridSolver o-- BracketUpdater
+
+HybridSelectionPolicy o-- "1..*" StepStrategy
+HybridSelectionPolicy o-- StepValidator
+
+SolverState --> RootBracket
+IterationRecord --> RootBracket
+IterationRecord --> SolverMethod
+StepCandidate --> SolverMethod
+StepSelectionResult --> StepCandidate
+StepSelectionResult --> SolverMethod
+SolverResult --> TerminationReason
+
+SolverResult *-- "0..*" IterationRecord
+
+AdaptiveHybridSolver ..> ScalarEquation
+AdaptiveHybridSolver ..> SolverContext
+AdaptiveHybridSolver ..> SolverConfig
+AdaptiveHybridSolver ..> SolverState
+AdaptiveHybridSolver ..> SolverResult
+AdaptiveHybridSolver ..> EvaluationStats
+
+HybridSelectionPolicy ..> ScalarEquation
+HybridSelectionPolicy ..> SolverState
+HybridSelectionPolicy ..> SolverConfig
+HybridSelectionPolicy ..> EvaluationStats
+HybridSelectionPolicy ..> StepSelectionResult
+
+BracketUpdater ..> RootBracket
+
+StepStrategy ..> ScalarEquation
+StepStrategy ..> SolverState
+StepStrategy ..> SolverConfig
+StepStrategy ..> EvaluationStats
+
+@enduml

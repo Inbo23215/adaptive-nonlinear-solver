@@ -1,0 +1,44 @@
+@startuml
+title Adaptive Iteration-Level First-Valid Selection
+
+start
+:Validate configuration, context, and bracket;
+:Initialize SolverState;
+
+while (Iteration budget remains?) is (yes)
+  if (Forced Bisection scheduled?) then (yes)
+    :Order = Bisection, Newton, Secant;
+  else (no)
+    :Order = Newton, Secant, Bisection;
+  endif
+
+  :Take next strategy in order;
+  while (Strategy available?) is (yes)
+    if (Applicable?) then (yes)
+      :Compute one candidate x;
+      if (Candidate x passes safeguards?) then (yes)
+        :Safely evaluate f(x);
+        if (f(x) is finite?) then (yes)
+          :Accept first valid candidate;
+          break
+        endif
+      endif
+    endif
+    :Advance to next strategy;
+  endwhile (none left)
+
+  if (Candidate accepted?) then (yes)
+    :Update bracket, state, stagnation, and history;
+    if (Termination criterion satisfied?) then (yes)
+      :Return result;
+      stop
+    endif
+  else (no)
+    :Return NO_VALID_STEP;
+    stop
+  endif
+endwhile (no)
+
+:Return MAX_ITERATIONS;
+stop
+@enduml

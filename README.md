@@ -66,6 +66,13 @@ adaptive_solver/
     hybrid.py        hybrid selection policy, validation, bracket update
     solver.py        main AdaptiveHybridSolver pipeline
 
+conventional_solver/
+    solver.py        corrected static Newton -> Secant -> Bisection baseline
+
+benchmarks/
+    cases.py         shared f1--f15 equations, derivatives, and initial data
+    compare_solvers.py reproducible comparison with external call counters
+
 examples/
     run_examples.py  runnable demo with 15 nonlinear test functions
 
@@ -95,6 +102,12 @@ Run the examples:
 python -m examples.run_examples
 ```
 
+Run the fair comparison between the conventional and adaptive frameworks:
+
+```bash
+python -m benchmarks.compare_solvers
+```
+
 Run the tests:
 
 ```bash
@@ -103,9 +116,11 @@ python -m pytest
 
 ## Examples
 
-`examples/run_examples.py` contains 5 baseline equations and 10 stress cases that
-exercise fallback between Newton, Secant, and Bisection. The stress cases cover
-zero derivatives, unsafe steps, domain errors, oscillation, and bracket safeguards.
+The shared suite in `benchmarks/cases.py` contains 15 benchmark cases that
+exercise zero derivatives, unsafe steps, domain errors, oscillation, multiple
+roots, and bracket safeguards. Both frameworks receive the same function,
+derivative availability, initial guesses, bracket, tolerances, and iteration
+budget.
 
 Each example prints:
 
@@ -161,10 +176,29 @@ scipy root         : reference root from scipy.optimize.root_scalar
 
 This helps confirm that the solver's root estimate is consistent with a trusted numerical library.
 
+## Conventional Baseline
+
+The comparison baseline is a corrected version of an independently developed
+static method-level cascade. It commits to Newton until convergence or failure,
+then restarts Secant from the original inputs, and finally uses Bisection when a
+valid bracket is available. It does not perform iteration-level candidate
+selection or bracket validation for open-method steps.
+
+For a fair comparison, both frameworks use one global iteration budget and the
+benchmark runner checks the internal counters against external wrappers around
+every call to `f` and `f'`. Costs from failed conventional phases are included.
+Iterations mean accepted numerical updates in both frameworks. A small-step
+condition with a large residual is treated as method failure rather than false
+convergence.
+
 ## Optional UML Rendering
 
 To render `UML.puml`, install PlantUML and Graphviz on your system, then run:
 
 ```bash
 plantuml UML.puml
+plantuml diagrams/conventional_flow.puml diagrams/adaptive_flow.puml
 ```
+
+The two files in `diagrams/` are the report-ready logical sources for the
+conventional method-level flow and the adaptive first-valid selection flow.

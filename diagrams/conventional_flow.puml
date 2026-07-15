@@ -1,0 +1,37 @@
+@startuml
+title Conventional Static Method-Level Cascade
+
+start
+:Validate shared configuration and input;
+
+if (Derivative and x0 available?) then (yes)
+  :Run Newton phase;
+  if (Newton converged?) then (yes)
+    :Return result;
+    stop
+  else (failed)
+    :Record all Newton work;
+  endif
+endif
+
+if (x0 and x1 available?) then (yes)
+  :Restart Secant from original guesses;
+  if (Secant converged?) then (yes)
+    :Return result;
+    stop
+  else (failed)
+    :Record all Secant work;
+  endif
+endif
+
+if (Valid sign-changing bracket?) then (yes)
+  :Run Bisection phase;
+  if (Bisection converged?) then (yes)
+    :Return result;
+    stop
+  endif
+endif
+
+:Return failure;
+stop
+@enduml
